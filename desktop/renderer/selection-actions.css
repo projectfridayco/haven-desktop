@@ -1,0 +1,58 @@
+.bulk-media-actions {
+  bottom: 96px;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid rgba(154,213,175,.27);
+  border-radius: 18px;
+  background: linear-gradient(145deg,#123b29,#061c13);
+  box-shadow: 0 14px 38px rgba(0,0,0,.45), inset 0 1px rgba(225,255,233,.08);
+  white-space: nowrap;
+}
+.bulk-media-actions strong {
+  padding: 0 12px;
+  color: #e1f6e7;
+  font-size: 12px;
+  border-right: 1px solid rgba(154,213,175,.2);
+}
+.bulk-media-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 11px;
+  color: #ccebd7;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bulk-media-actions button:hover { background: rgba(112,209,150,.14); }
+.bulk-media-actions button:focus-visible { outline: 2px solid #7cdda5; outline-offset: 2px; }
+.bulk-media-actions button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bulk-media-actions .selection-danger { color: #ffb6ac; }
+.bulk-media-actions .selection-danger:hover { background: rgba(215,83,68,.18); }
+#selection-clear { font-size: 20px; padding: 0 9px; color: #94b4a1; }
+.selection-action-dialog { width: min(420px,calc(100vw - 32px)); }
+.selection-action-dialog h2 { margin: 5px 0 8px; }
+.selection-action-dialog p:not(.section-kicker) { color: #adc6b7; line-height: 1.5; }
+.selection-action-dialog label:not([hidden]) { display: grid; gap: 7px; margin-top: 16px; }
+.selection-action-dialog select { width: 100%; padding: 10px; border-radius: 9px; color: #e1f6e7; background: #0a2519; border: 1px solid #315442; }
+.selection-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.selection-action-dialog .is-danger { background: #a33730; color: white; }
+.selection-action-dialog button:disabled { opacity: .5; cursor: not-allowed; }
+@media(max-width:480px) {
+  .bulk-media-actions { max-width: calc(100vw - 16px); gap: 2px; }
+  .bulk-media-actions strong, .bulk-media-actions button { padding: 0 6px; }
+}

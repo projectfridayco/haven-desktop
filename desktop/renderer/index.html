@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; media-src 'self' data: https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>Studio Haven · Desktop</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./window-chrome.css" />
+    <link rel="stylesheet" href="./dictionary.css" />
+    <link rel="stylesheet" href="./request-inbox.css" />
+    <link rel="stylesheet" href="./selection-actions.css" />
+    <script defer src="../agent/workflow-catalog.js"></script>
+    <script defer src="./renderer.js"></script>
+    <script defer src="./window-chrome.js"></script>
+    <script defer src="./universal-workflows.js"></script>
+    <script defer src="./dictionary.js"></script>
+    <script defer src="./request-inbox.js"></script>
+    <script defer src="./notifications.js"></script>
+  </head>
+  <body>
+    <header class="window-chrome" aria-label="Application menu">
+      <div class="window-brand"><img src="../assets/haven.png" alt="" /><span>Studio Haven</span></div>
+      <nav class="window-menus" aria-label="Application menu"></nav>
+    </header>
+    <main class="app-shell project-app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" id="home-link" aria-label="Studio Haven projects">
+          <span class="brand-lockup"><small>STUDIO</small><strong>HAVEN</strong></span>
+        </a>
+        <div class="view-mode-switch" role="group" aria-label="Workspace mode">
+          <button type="button" class="view-mode-option is-active" data-view-mode="studio" aria-pressed="true">Studio</button>
+          <button type="button" class="view-mode-option" data-view-mode="cloud" aria-pressed="false">Cloud</button>
+          <button type="button" class="view-mode-option" data-view-mode="archive" aria-pressed="false">Archive</button>
+        </div>
+        <div class="topbar-controls">
+          <div class="cloud-toolbar" role="toolbar" aria-label="Cloud actions" hidden>
+            <button type="button" class="cloud-action" id="cloud-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5l.7 3 2 .9 2.6-1.6 2.5 4.3-2.3 2v2.8l2.3 2-2.5 4.3-2.6-1.6-2 .9-.7 3h-5l-.7-3-2-.9-2.6 1.6-2.5-4.3 2.3-2v-2.8l-2.3-2 2.5-4.3 2.6 1.6 2-.9Z" transform="translate(2 0) scale(.83)"/><circle cx="12" cy="12" r="3"/></svg><span>Settings</span></button>
+      <button type="button" class="cloud-action" id="cloud-share"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg><span>Share</span></button>
+      <button type="button" class="cloud-action cloud-upload" id="cloud-upload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M5 14v6h14v-6"/></svg><span>Upload</span></button>
+          </div>
+          <div class="desktop-status"><span id="watch-status">Connecting to Haven</span><button class="quiet-button" id="settings-toggle" type="button">Settings</button></div>
+          <div class="navbar-notifications">
+            <button type="button" id="notifications-toggle" class="navbar-notifications-toggle" aria-label="Notifications" aria-expanded="false" aria-controls="notifications-panel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0"/></svg>
+            </button>
+            <section id="notifications-panel" class="navbar-notifications-panel" aria-label="Notifications" hidden>
+              <header><strong>Notifications</strong><button type="button" id="notifications-close" aria-label="Close notifications">×</button></header>
+              <p id="notifications-status" role="status"></p>
+              <div id="notifications-reviews"></div>
+              <button type="button" id="request-inbox-open" class="notifications-originals">Original requests <span id="request-inbox-badge" hidden></span></button>
+            </section>
+          </div>
+        </div>
+      </header>
+
+      <section class="panel glass-panel connection-panel" id="connection-panel" aria-labelledby="cloud-heading" hidden>
+        <div class="panel-heading"><div><p class="section-kicker">DEVICE ENROLLMENT</p><h2 id="cloud-heading">Connect this computer</h2></div><span id="cloud-state" class="local-badge">LOCAL ONLY</span></div>
+        <p class="connection-copy" id="connection-instructions">Sign in to Haven in your browser, then choose a workspace to add this computer. Your device credential stays on this computer.</p>
+        <form id="cloud-form" class="connection-form">
+          <label>Haven Cloud URL<input id="cloud-url" type="url" value="https://redcloud-web-958872069635.asia-south1.run.app" autocomplete="url" /></label>
+          <label>Computer name<input id="device-name" type="text" maxlength="120" autocomplete="off" /></label>
+          <button class="secondary-button" id="pair-device" type="submit">Sign in and add device</button>
+        </form>
+        <div id="connected-device-controls" class="connected-device-controls" hidden>
+          <p class="connection-copy">Revoking disconnects this computer from Haven Cloud and clears its saved device credential. Your local catalogue and source files stay on this computer.</p>
+          <button class="danger-button" id="revoke-device" type="button">Revoke this desktop</button>
+        </div>
+        <p id="pairing-message" class="connection-copy" role="status" hidden></p>
+      </section>
+
+      <p id="error-message" class="error-message" role="alert" hidden></p>
+      <p id="notice-message" class="notice-message" role="status" hidden></p>
+
+      <section id="archive-view" class="archive-page" aria-labelledby="dictionary-title" hidden>
+        <div class="dictionary-head"><div><p class="section-kicker">LOCAL MEDIA INVENTORY</p><h1 id="dictionary-title">Archive</h1><p>Manage archived drives and folders and monitor their scans.</p></div></div>
+        <div class="dictionary-actions"><button type="button" id="dictionary-add" class="primary-button">＋ Add folder</button><button type="button" id="dictionary-scan" class="secondary-button">Scan now</button></div>
+        <section id="archive-context" class="archive-context" hidden>
+          <div class="dictionary-head"><div><p class="section-kicker">FROM PROCESS</p><h2 id="archive-context-title">Original media</h2><p id="archive-context-description">Locations matching the files in this workflow.</p></div><button type="button" id="archive-context-close" class="secondary-button">Archive folders</button></div>
+          <div id="archive-context-results" class="dictionary-results" role="status"></div>
+        </section>
+        <div id="archive-browse">
+        <p id="dictionary-status" role="status"></p>
+        <div id="dictionary-folders" class="dictionary-folders"></div>
+        </div>
+      </section>
+      <section id="projects-view" class="projects-view">
+        <div class="project-page-heading">
+          <div><p class="eyebrow"><span class="eyebrow-line"></span>YOUR WORKSPACE</p><h1>Projects</h1><p>Choose a project to organize albums and send processed media to Haven Cloud.</p></div>
+          <div class="project-heading-actions"><button class="secondary-button" id="workflow-open-projects" type="button">Workflows</button><button class="primary-button" id="create-project-open" type="button">＋ Create project</button></div>
+        </div>
+        <div class="project-list-search">
+          <label class="project-search-label" for="project-name-search">Search by Project Title</label>
+          <div class="project-search-control">
+            <svg class="project-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+            <input id="project-name-search" type="search" placeholder="Search by Project Title" />
+            <button type="button" class="project-search-clear" aria-label="Clear project search" hidden>×</button>
+          </div>
+        </div>
+        <div id="project-list" class="project-month-groups"></div>
+        <div id="project-empty" class="empty-state project-empty" hidden>
+          <div class="empty-symbol">▱</div><strong>No projects yet</strong>
+          <p>Create a project to start organizing media on this computer.</p>
+          <button class="secondary-button" id="empty-create-project" type="button">Create your first project</button>
+        </div>
+      </section>
+
+      <section id="project-detail-view" class="project-detail-view" hidden>
+        <div class="project-page-heading project-detail-title">
+          <div class="project-title-group"><button class="project-title-back" id="project-title-back" type="button">← Projects<span aria-hidden="true">◉</span></button><h1 id="project-name"></h1><p id="project-description"></p></div>
+          <div class="project-heading-actions"><button class="secondary-button" id="project-workflow-edit" type="button">Project workflow</button><button class="secondary-button" id="project-add-watch-folder" type="button" hidden>＋ Add watch folder</button><button class="primary-button" id="project-completion" type="button" hidden>Mark project complete</button></div>
+        </div>
+        <section id="workflow-runtime" class="panel glass-panel workflow-runtime" hidden aria-live="polite"><div><p class="section-kicker">PROJECT WORKFLOW</p><h2 id="workflow-runtime-title">Preparing workflow</h2><p id="workflow-runtime-copy"></p></div><div><button type="button" id="workflow-runtime-action" class="secondary-button"></button><button type="button" id="workflow-runtime-secondary" class="primary-button" hidden></button></div></section>
+        <nav id="album-breadcrumbs" class="album-breadcrumbs cloud-content" aria-label="Album location"></nav>
+        <nav id="studio-tools-nav" class="studio-tools-nav" role="tablist" aria-label="Studio tools" hidden>
+          <button type="button" role="tab" class="studio-tool-tab is-active" data-studio-tab="process" aria-selected="true">Process</button>
+          <button type="button" role="tab" class="studio-tool-tab" data-studio-tab="cull" aria-selected="false">Cull</button>
+          <button type="button" role="tab" class="studio-tool-tab" data-studio-tab="edit" aria-selected="false">Edit</button>
+          <button type="button" role="tab" class="studio-tool-tab" data-studio-tab="compress" aria-selected="false">Compress</button>
+          <button type="button" role="tab" class="studio-tool-tab" data-studio-tab="indexing" aria-selected="false">Indexing</button>
+        </nav>
+        <section class="panel glass-panel project-section studio-content process-section" data-studio-section="process" aria-labelledby="process-heading" hidden>
+          <div class="panel-heading"><div><p class="section-kicker">WORKFLOW STATUS</p><h2 id="process-heading">Process</h2></div><span id="process-progress-label" class="local-badge">NO WORKFLOW</span></div>
+          <p id="process-summary" class="color-intro">Select a workflow when creating a project to track each step here.</p>
+          <div id="process-steps" class="process-steps"></div>
+          <section class="event-processes" aria-label="Project watched folders">
+            <h3>Watched folders</h3><div id="process-watched-folders" class="folder-list"></div>
+          </section>
+          <section id="event-processes" class="event-processes" hidden aria-label="Event workflows">
+            <h3>Event workflows</h3><div id="event-process-list" class="process-steps"></div>
+          </section>
+        </section>
+        <section class="panel glass-panel project-section cloud-content" data-cloud-section="albums">
+          <div class="panel-heading"><div><p class="section-kicker" id="album-kicker">PROJECT ALBUMS</p><h2 id="album-heading">Albums</h2></div><button class="secondary-button" id="create-album-open" type="button">＋ Create album</button></div>
+          <div id="album-list" class="album-card-grid"></div>
+          <p id="album-empty" class="quiet-empty" hidden>No albums here yet. Create one to organize this project.</p>
+        </section>
+        <section class="panel glass-panel project-section progress-section studio-content" aria-live="polite">
+          <div class="panel-heading"><div><p class="section-kicker" id="processing-kicker">LOCAL PROCESSING</p><h2 id="processing-heading">Compression</h2></div><div class="processing-heading-actions"><button class="secondary-button" id="add-index-folder" type="button" hidden>＋ Choose folder &amp; start indexing</button><span id="job-count" class="local-badge">IDLE</span></div></div>
+          <p id="indexing-intro" class="color-intro" hidden>Choosing a folder starts the pipeline immediately: Haven compresses each photo locally, then generates face and image-search embeddings, and syncs the compressed media and embeddings to this cloud project for project and guest search. The original stays untouched; the folder remains watched for new photos.</p>
+          <div id="job-list" class="job-list"></div>
+        </section>
+        <section class="panel glass-panel project-section folder-compression-section studio-content" data-studio-section="compress" aria-labelledby="folder-compression-heading">
+          <div class="panel-heading"><div><p class="section-kicker">LOCAL ONLY · ORIGINALS STAY UNTOUCHED</p><h2 id="folder-compression-heading">Compress a folder</h2></div></div>
+          <p class="color-intro">Choose a folder to review its photo groups, then create smaller WebP copies under those group names. Camera storage paths such as DCIM are transparent, PRIVATE folders are skipped, and the source stays unchanged.</p>
+          <div class="color-actions">
+            <label class="compression-option">Maximum image size<select id="folder-compression-edge"><option value="1600">1600 px · recommended</option><option value="1920">1920 px</option><option value="1280">1280 px</option></select></label>
+            <label class="compression-option">Quality <output id="folder-compression-quality-value">82</output><input id="folder-compression-quality" type="range" min="40" max="95" step="1" value="82" /></label>
+            <button class="primary-button" id="compress-folder" type="button">Choose folder &amp; compress</button>
+            <button class="secondary-button" id="cancel-folder-compression" type="button" hidden>Cancel</button>
+          </div>
+          <p id="folder-compression-status" class="color-status" role="status">Compressed copies are saved to a separate folder you choose.</p>
+        </section>
+        <section class="panel glass-panel project-section local-cull-section studio-content" aria-labelledby="cull-heading">
+          <div class="panel-heading"><div><p class="section-kicker">LOCAL ONLY · NO UPLOAD</p><h2 id="cull-heading">Cull review</h2></div><div class="cull-actions"><button class="secondary-button" id="add-cull-source" type="button">＋ Add local folder</button><button class="primary-button" id="run-cull" type="button">Analyze photos</button><button class="secondary-button" id="cancel-cull" type="button" hidden>Cancel</button></div></div>
+          <p class="cull-intro">Cull sorts photos into Keep, In review, and Rejected using image quality and similar shots. Photos that could not be analyzed appear in Needs attention. You can change a decision on any photo. Originals stay untouched.</p>
+          <details class="cull-rule-settings">
+            <summary>Duplicate settings</summary>
+            <div class="cull-rule-fields">
+              <label>Similar shots before reducing <input id="cull-group-threshold" type="number" min="2" max="100" value="5" required /></label>
+              <label>Top shots to keep <input id="cull-group-keep" type="number" min="1" max="10" value="2" required /></label>
+            </div>
+            <p>Smaller groups keep all distinct shots. Identical copies are still treated as duplicates.</p>
+          </details>
+          <div id="cull-sources" class="cull-sources"></div>
+          <div class="cull-status-card" aria-live="polite"><span class="cull-status-mark" aria-hidden="true">✳</span><div class="cull-status-copy"><p id="cull-status" class="cull-status" role="status">Add a local folder to start a culling review.</p><div id="cull-progress-row" class="cull-progress-row" hidden><span id="cull-progress-label"></span><div class="cull-progress-track"><span id="cull-progress-value"></span></div></div></div></div>
+          <p id="cull-filter-caption" class="cull-filter-caption" hidden>Browse the folders created for this Cull run. Your decisions move photos between folders.</p>
+          <div id="cull-filter-bar" class="cull-directory-grid" aria-label="Cull folders" hidden></div>
+          <div id="cull-summary" class="cull-run-notes" hidden></div>
+          <nav id="cull-directory-nav" class="cull-directory-nav" aria-label="Cull folder location" hidden><button id="cull-directory-back" class="secondary-button" type="button">‹ Cull folders</button><span aria-hidden="true">/</span><strong id="cull-directory-title"></strong></nav>
+          <div id="cull-recommendations" class="media-card-grid cull-recommendations"></div>
+          <div id="cull-pagination" class="cull-pagination" hidden><button id="cull-prev-page" type="button" class="secondary-button">Previous photos</button><span id="cull-page-label"></span><button id="cull-next-page" type="button" class="secondary-button">Next photos</button></div>
+        </section>
+        <section class="panel glass-panel project-section local-color-section studio-content" aria-labelledby="color-heading">
+          <div class="panel-heading"><div><p class="section-kicker">LOCAL ONLY · NO UPLOAD</p><h2 id="color-heading">Edit workspace</h2></div></div>
+          <p class="color-intro">Browse verified JPEG and camera RAW photos, then open any image to adjust its color. Saved recipes are non-destructive; the original file stays untouched. Gallery previews load as you scroll.</p>
+          <div class="color-library-actions"><button class="primary-button" id="add-color-source" type="button">＋ Watch folder</button><div class="color-lighting-controls"><button class="secondary-button" id="group-color-lighting" type="button">Group similar lighting</button><button class="secondary-button" id="cancel-color-grouping" type="button" hidden>Cancel</button><p id="color-group-status" role="status">Select Group similar lighting to analyze this collection.</p></div></div>
+          <div class="color-status-card" aria-live="polite"><span class="color-status-mark" aria-hidden="true">✳</span><p id="color-status" class="color-status" role="status">Add a local folder to start color correction.</p></div>
+          <div class="color-gallery-heading"><div><h3>Photo library</h3><p id="color-summary" class="color-summary" hidden></p></div></div>
+          <div id="color-filter-bar" class="color-filter-bar" role="group" aria-label="Filter Edit photos" hidden></div>
+          <div id="color-items" class="media-card-grid color-items"></div>
+          <div id="color-pagination" class="cull-pagination" hidden><button id="load-more-color" type="button" class="secondary-button">Load more photos</button></div>
+          <details id="color-batch-tools" class="color-secondary-panel"><summary><strong>Batch output</strong><span>Export or compress edited copies</span></summary><div class="color-secondary-content"><div class="color-actions"><label class="color-export-mode">Edit using<select id="color-export-mode"><option value="saved_recipes">Saved recipe per photo</option><option value="auto_basic">Auto Basic per photo</option><option value="manual">Current manual settings</option><option value="studio_warm">Studio Warm</option></select></label><button class="secondary-button" id="cancel-color-export" type="button" hidden>Cancel export</button><button class="primary-button" id="export-color-copies" type="button">Export corrected copies</button></div><div class="color-actions"><label class="compression-option">Maximum image size<select id="edited-compression-edge"><option value="1600">1600 px · recommended</option><option value="1920">1920 px</option><option value="1280">1280 px</option></select></label><label class="compression-option">Quality <output id="edited-compression-quality-value">82</output><input id="edited-compression-quality" type="range" min="40" max="95" step="1" value="82" /></label><button class="secondary-button" id="cancel-edited-compression" type="button" hidden>Cancel compression</button><button class="primary-button" id="compress-edited-copies" type="button">Compress edited photos</button></div><p id="color-export-status" class="color-status" role="status" hidden></p><p id="edited-compression-status" class="color-status" role="status" hidden></p></div></details>
+          <details id="color-source-panel" class="color-secondary-panel color-source-panel" hidden><summary><strong>Source folders</strong><span id="color-source-caption"></span></summary><div id="color-sources" class="color-sources color-secondary-content"></div></details>
+        </section>
+        <section class="panel glass-panel project-section media-collection-section cloud-content" data-cloud-section="photos"><div class="panel-heading"><div><p class="section-kicker">PROJECT COLLECTION</p><h2>Photos</h2></div><span id="image-count" class="local-badge">0 ITEMS</span></div><div id="cloud-filter-bar" class="cloud-filter-bar" hidden><span id="cloud-filter-label" role="status"></span><button id="cloud-filter-clear" class="secondary-button" type="button">Clear filter</button></div><div id="media-grid" class="media-card-grid"></div><p id="media-empty" class="quiet-empty" hidden>No photos in this collection.</p></section>
+        <section class="panel glass-panel project-section media-collection-section cloud-content" data-cloud-section="videos"><div class="panel-heading"><div><p class="section-kicker">PROJECT COLLECTION</p><h2>Videos</h2></div><span id="video-count" class="local-badge">0 ITEMS</span></div><div id="video-grid" class="media-card-grid"></div><p id="video-empty" class="quiet-empty" hidden>No videos in this collection.</p></section>
+        <div id="media-load-sentinel" class="cloud-content" aria-hidden="true"></div>
+        <details class="panel glass-panel project-section watched-folders-section studio-content" data-studio-section="compress">
+          <summary><span><small>LOCAL SOURCES</small><strong>Watched folders</strong></span></summary>
+          <div id="folder-list" class="folder-list"></div>
+        </details>
+          <details class="panel glass-panel project-section studio-content" data-studio-section="compress">
+            <summary><span><small>STORAGE REGISTRY</small><strong>Storage drives</strong></span><button class="secondary-button" id="register-storage-drive" type="button">＋ Register drive</button></summary>
+            <p class="color-intro">Drive registration is optional for project watch folders.</p>
+            <div id="drive-list" class="drive-list" aria-live="polite"></div>
+          </details>
+      </section>
+
+      <footer class="app-footer"><span>STUDIO HAVEN DESKTOP</span><span>PRIVATE BY DESIGN <b>✳</b></span></footer>
+    </main>
+
+    <dialog id="request-inbox-dialog" class="desktop-dialog request-inbox-dialog" aria-labelledby="request-inbox-title">
+      <header class="request-inbox-header">
+        <div><p class="section-kicker">HAVEN CLOUD</p><h2 id="request-inbox-title">Original requests</h2></div>
+        <button type="button" id="request-inbox-close" class="quiet-button" aria-label="Close requests">×</button>
+      </header>
+      <p class="request-inbox-intro">Review shared gallery requests and track the original delivery workflow through rendering and cloud upload.</p>
+      <div class="request-inbox-controls"><button type="button" id="request-inbox-refresh" class="secondary-button">Refresh</button></div>
+      <p id="request-inbox-status" role="status"></p>
+      <div id="request-inbox-list"></div>
+    </dialog>
+    <aside id="completion-tray" class="completion-tray" aria-label="Processing completion">
+      <button type="button" id="completion-tray-toggle" class="completion-tray-trigger" aria-expanded="false" aria-controls="completion-tray-panel">
+        <span id="completion-tray-mark" class="completion-tray-mark" aria-hidden="true">✓</span>
+        <span class="completion-tray-trigger-copy"><strong id="completion-tray-title">All caught up</strong><small id="completion-tray-summary">No active items</small></span>
+        <strong id="completion-tray-percent" class="completion-tray-percent">100%</strong><span class="completion-tray-chevron" aria-hidden="true">⌃</span>
+      </button>
+      <section id="completion-tray-panel" class="completion-tray-panel" aria-label="Processing items" hidden>
+        <header><div><span>YOUR WORK</span><strong id="completion-tray-overview">All caught up</strong></div><button type="button" id="completion-tray-collapse" aria-label="Collapse progress tray">×</button></header>
+        <div id="completion-tray-list" class="completion-tray-list"></div>
+      </section>
+    </aside>
+    <div class="magic-pointer" role="group" aria-label="Magic pointer mode" hidden><div class="magic-pointer-options"><button type="button" class="magic-pointer-option is-active" data-pointer-mode="open" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Zm9.5-2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg><span>View</span></button><button type="button" class="magic-pointer-option " data-pointer-mode="like" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.1-8.8 10.1-8.8 10.1S3.2 13.9 3.2 8.8a4.4 4.4 0 0 1 8.8-1.1 4.4 4.4 0 0 1 8.8 1.1Z"/></svg><span>Like</span></button><button type="button" class="magic-pointer-option " data-pointer-mode="select" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7"/></svg><span>Select</span></button><button type="button" class="magic-pointer-option" id="pointer-search-open" hidden aria-expanded="false" aria-controls="cloud-search-panel" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Search</span></button></div></div>
+    <dialog id="cloud-project-settings-dialog" class="desktop-dialog cloud-flow project-settings-flow">
+      <button class="flow-close" type="button" data-close-dialog="cloud-project-settings-dialog" aria-label="Close settings">&times;</button>
+      <div class="project-settings-layout">
+        <header class="project-settings-intro">
+          <p class="section-kicker">HAVEN CLOUD · PROJECT SETTINGS</p>
+          <h2>Personalize project</h2>
+          <p>Manage your gallery details, albums and client preferences.</p>
+          <p id="settings-no-project" hidden>Open a project in Cloud to manage its settings.</p>
+          <button type="button" id="settings-connection-open" class="secondary-button">Connection settings</button>
+        </header>
+        <form id="cloud-project-settings-form" class="connection-form">
+          <label>Project name<input id="settings-project-name" maxlength="255" required /></label>
+          <label>Description<textarea id="settings-project-description" rows="3" maxlength="2000" placeholder="Add a description"></textarea></label>
+          <label class="settings-check"><input id="settings-compression" type="checkbox" disabled /> Enable image compression</label>
+          <small>Desktop cloud previews currently use compression for delivery.</small>
+          <label>Maximum client likes<input id="settings-like-limit" type="number" min="0" max="2147483647" step="1" placeholder="Unlimited" /><small>Leave blank for unlimited. Email invitations share a limit per recipient. A PIN link shares one limit among its viewers.</small></label>
+          <section class="settings-album-section" hidden>
+            <p id="settings-album-context" class="settings-album-context">Open an album to rename or delete it.</p>
+            <div class="settings-album-row">
+              <label>Current album name<input id="settings-album-name" maxlength="255" disabled /></label>
+              <button type="button" class="secondary-button" id="settings-album-rename" disabled>Rename album</button>
+            </div>
+          </section>
+          <section class="settings-danger">
+            <div><strong>Danger zone</strong><small>Deletion requires confirmation.</small></div>
+            <div class="settings-danger-actions">
+              <button type="button" id="settings-project-delete" disabled>Delete project</button>
+              <button type="button" id="settings-album-delete" disabled>Delete album</button>
+            </div>
+          </section>
+          <section id="settings-confirm" class="settings-confirm" hidden>
+            <p id="settings-confirm-copy"></p>
+            <label>Type the name to confirm<input id="settings-confirm-name" autocomplete="off" /></label>
+            <div class="settings-danger-actions"><button type="button" id="settings-confirm-cancel" class="secondary-button">Cancel</button><button type="button" id="settings-confirm-delete" disabled>Confirm deletion</button></div>
+          </section>
+          <p id="settings-like-message" role="status"></p>
+          <div class="settings-footer"><button type="button" class="secondary-button" data-close-dialog="cloud-project-settings-dialog">Close</button><button type="submit" id="settings-like-save" class="primary-button">Save settings</button></div>
+        </form>
+      </div>
+    </dialog>
+    <dialog id="cloud-share-dialog" class="desktop-dialog cloud-flow share-flow">
+      <button class="flow-close" type="button" data-close-dialog="cloud-share-dialog" aria-label="Close sharing">&times;</button>
+      <header class="flow-header">
+        <span class="flow-mark" id="share-header-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg></span>
+        <div><p class="section-kicker" id="share-header-kicker">PROJECT ACCESS</p><h2 id="share-header-title">Share this project</h2><p id="share-header-copy">Choose who can view the full gallery.</p></div>
+        <span class="flow-project" id="cloud-share-project-name"></span><span class="flow-step" id="share-step" hidden>01 / 02</span>
+      </header>
+      <div class="flow-tabs" role="tablist" aria-label="Project access options"><button type="button" role="tab" id="share-access-tab" aria-selected="true">Share access</button><button type="button" role="tab" id="share-download-tab" aria-selected="false">Download</button></div>
+      <section id="share-methods" class="flow-methods">
+        <button type="button" class="flow-method" id="share-email-choice"><span class="flow-mark"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></span><span><strong>Invite by email</strong><small>Give up to five people private access, even before they register.</small></span><b aria-hidden="true">&#8599;</b><em>PRIVATE</em></button>
+        <button type="button" class="flow-method" id="share-link-choice"><span class="flow-mark"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"/></svg></span><span><strong>Create a PIN link</strong><small>Share with anyone who has the link and fixed PIN.</small></span><b aria-hidden="true">&#8599;</b><em>LINK + PIN</em></button>
+      </section>
+      <form id="cloud-share-form" hidden>
+        <div class="share-form-intro"><h3 id="share-form-title"></h3><p id="share-form-copy"></p></div>
+        <label id="share-email-field" hidden>Email addresses, one per line<textarea name="emails" rows="4" placeholder="name@example.com"></textarea></label>
+        <div id="share-pin-settings" hidden>
+          <label class="share-setting-row"><span>Access PIN length</span><select name="pinLength"><option value="4">4 digits</option><option value="6">6 digits</option></select></label>
+          <div class="share-guest-box">
+            <label class="share-guest-check"><input name="guestSearchEnabled" type="checkbox"/><span><strong>Add a guest selfie PIN</strong><small>Guests can find only the photos they appear in.</small></span></label>
+            <label class="share-setting-row" id="share-guest-length" hidden><span>Guest PIN length</span><select name="guestPinLength"><option value="4">4 digits</option><option value="6">6 digits</option></select></label>
+          </div>
+          <div class="share-pin-note"><span aria-hidden="true">&#9672;</span><p>Link PIN and guest PIN use the same entry field. Keep the guest PIN separate so guests only see selfie matches.</p></div>
+        </div>
+        <div class="share-form-actions"><button type="button" class="secondary-button" id="share-back">Cancel</button><button class="primary-button" type="submit">Generate PIN link</button></div>
+      </form>
+    <section id="cloud-share-result" hidden>
+      <div class="share-result-success"><span class="share-result-check" aria-hidden="true">&#10003;</span><div><strong id="share-result-title">PIN-protected link created</strong><small id="share-result-subtitle">The generated PIN stays fixed for this invitation.</small></div></div>
+      <div class="share-result-details">
+        <div id="share-result-pin-block"><p class="section-kicker">GALLERY ACCESS PIN</p><strong id="share-result-pin"></strong><p>Anyone with this link and PIN can view the project.</p></div>
+        <div id="share-result-guest-block" hidden><p class="section-kicker">GUEST SELFIE PIN</p><strong id="share-result-guest-pin"></strong><p>Share this separately with guests who should see only their matches.</p></div>
+        <label id="share-result-link-label">Share link<input id="cloud-share-url" readonly /></label>
+        <label id="share-result-email-label" hidden>Share details<textarea id="cloud-share-emails" rows="4" readonly></textarea></label>
+      </div>
+      <div class="share-form-actions"><button type="button" class="secondary-button" id="cloud-share-copy">Copy link and PIN</button><button type="button" class="primary-button" id="cloud-share-done">Done</button></div>
+    </section>
+      <section id="share-download-panel" hidden><p class="section-kicker">DOWNLOAD</p><h3>Download project originals</h3><p>Save available original files from the entire project as a ZIP archive.</p><button type="button" class="primary-button" id="share-download-start">Download project</button></section>
+      <p id="cloud-share-message" role="status"></p>
+    </dialog>
+    <dialog id="cloud-upload-dialog" class="desktop-dialog cloud-flow upload-flow">
+      <button class="flow-close" type="button" data-close-dialog="cloud-upload-dialog" aria-label="Close upload">&times;</button>
+      <div class="upload-intro"><p class="section-kicker">ADD MEDIA</p><h2>Upload</h2><p>Choose files from your device or drop photos and videos into the upload area.</p></div>
+      <div class="upload-options">
+        <div class="flow-dropzone" id="cloud-dropzone" role="region" aria-label="Drop images or videos to upload">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v5h14v-5"/></svg>
+          <strong>Drop images or videos here</strong><small>or</small><button type="button" class="secondary-button" id="cloud-browse-files">Browse files</button>
+        </div>
+        <button type="button" class="flow-folder" id="cloud-upload-folder"><span><strong>Upload folder</strong><small>Choose a folder of images or videos</small></span><b aria-hidden="true">&rsaquo;</b></button>
+        <p id="cloud-upload-message" role="status"></p>
+      </div>
+    </dialog>
+    <div id="selection-menu" class="bulk-media-actions" role="toolbar" aria-label="Selected media actions" hidden>
+      <strong id="selection-count">0 selected</strong>
+      <button type="button" id="selection-like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.1-8.8 11.6-8.8 11.6S3.2 13.9 3.2 8.8a4.4 4.4 0 0 1 8.8-1 4.4 4.4 0 0 1 8.8 1Z"/></svg><span>Like</span></button>
+      <button type="button" id="selection-move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3zM3 7V5h7l2 2h7v2"/></svg><span>Move</span></button>
+      <button type="button" id="selection-delete" class="selection-danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 10v7m4-7v7"/></svg><span>Delete</span></button>
+      <button type="button" id="selection-clear" aria-label="Clear selection" title="Clear selection">×</button>
+    </div>
+    <dialog id="selection-action-dialog" class="desktop-dialog selection-action-dialog">
+      <p class="section-kicker" id="selection-action-kicker">SELECTED MEDIA</p>
+      <h2 id="selection-action-title"></h2><p id="selection-action-copy"></p>
+      <label id="selection-destination-label" hidden>Destination album<select id="selection-destination"></select></label>
+      <p id="selection-action-status" role="status"></p>
+      <div class="selection-dialog-actions"><button type="button" class="secondary-button" id="selection-action-cancel">Cancel</button><button type="button" class="primary-button" id="selection-action-confirm">Confirm</button></div>
+    </dialog>
+    <span id="magic-cursor-indicator" class="magic-cursor-indicator is-open" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Zm9.5-2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg></span>
+    <section id="cloud-search-panel" class="cloud-search-panel" aria-label="Search photos" hidden>
+      <p id="cloud-search-status" role="status" hidden></p>
+      <div class="cloud-search-heading">
+        <span class="cloud-search-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg></span>
+        <div><strong>Search photos</strong><small>Find moments by description</small></div>
+        <button id="cloud-search-close" type="button" aria-label="Close search">×</button>
+      </div>
+      <form id="cloud-search-form"><label for="cloud-search-query">Photo description</label>
+        <div class="cloud-search-input"><input id="cloud-search-query" type="search" minlength="2" maxlength="500" placeholder="e.g. dancing at sunset" required /></div>
+        <div class="cloud-search-actions"><span>Searches the current view</span><button class="primary-button" type="submit">Search photos <span aria-hidden="true">→</span></button></div>
+      </form>
+      <p id="cloud-search-message" role="status"></p>
+      <button id="cloud-search-clear" class="secondary-button" type="button" hidden>Clear filter</button>
+    </section>
+
+    <dialog id="media-viewer" class="media-viewer"><button type="button" class="viewer-close" aria-label="Close">×</button><div class="viewer-actions"><button type="button" id="viewer-link-edited" title="Link edited JPEG" aria-label="Link edited JPEG" hidden>Link edited JPEG</button><a id="viewer-download" href="#" download aria-label="Download media" title="Download">↓</a><button type="button" id="viewer-zoom-in" aria-label="Zoom in" title="Zoom in">＋</button><button type="button" id="viewer-zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" id="viewer-zoom-reset" aria-label="Reset zoom" title="Reset zoom">100%</button></div><button type="button" class="viewer-arrow viewer-prev" aria-label="Previous">‹</button><div class="viewer-media" id="viewer-media"></div><button type="button" class="viewer-arrow viewer-next" aria-label="Next">›</button><div class="viewer-counter" id="viewer-counter"></div></dialog>
+
+    <dialog id="color-editor" class="desktop-dialog color-editor-dialog">
+      <button class="dialog-close" type="button" data-close-dialog="color-editor">×</button>
+      <p class="section-kicker">NON-DESTRUCTIVE PREVIEW</p><h2 id="color-editor-title">Color preview</h2>
+      <div class="color-editor-navigation"><button id="color-photo-previous" class="secondary-button" type="button" aria-label="Previous photo">‹ Previous</button><span id="color-photo-position" aria-live="polite"></span><button id="color-photo-next" class="secondary-button" type="button" aria-label="Next photo">Next ›</button></div>
+      <div class="color-preview-comparison"><figure><button type="button" class="color-zoom-trigger" data-color-zoom="color-before" aria-label="Compare original and edited photos at synchronized zoom"><img id="color-before" alt="Original preview" /></button><figcaption>Original · click either preview to compare both</figcaption></figure><figure><button type="button" class="color-zoom-trigger" data-color-zoom="color-after" aria-label="Compare original and edited photos at synchronized zoom"><img id="color-after" alt="Corrected preview" /></button><figcaption>Edited · click either preview to compare both</figcaption></figure></div>
+      <div class="color-controls">
+        <label>Starting point<select id="color-mode"><option value="manual">Manual controls</option><option value="auto_basic">Auto basic · per image</option><option value="studio_warm">Studio warm</option><option value="saved_recipes">Saved recipe per photo</option></select></label>
+        <label>Saved studio preset<select id="color-saved-preset"><option value="">Choose saved preset…</option></select></label>
+        <label>Exposure <output id="color-exposure-value">0.00 EV</output><input id="color-exposure" type="range" min="-1" max="1" step="0.05" value="0" /></label>
+        <label>Warmth <output id="color-temperature-value">0</output><input id="color-temperature" type="range" min="-0.1" max="0.1" step="0.005" value="0" /></label>
+        <label>Tint <output id="color-tint-value">0</output><input id="color-tint" type="range" min="-0.1" max="0.1" step="0.005" value="0" /></label>
+        <label>Contrast <output id="color-contrast-value">1.00</output><input id="color-contrast" type="range" min="0.75" max="1.25" step="0.01" value="1" /></label>
+        <label>Highlights <output id="color-highlights-value">0</output><input id="color-highlights" type="range" min="-0.25" max="0.25" step="0.01" value="0" /></label>
+        <label>Shadows <output id="color-shadows-value">0</output><input id="color-shadows" type="range" min="-0.25" max="0.25" step="0.01" value="0" /></label>
+        <label>Saturation <output id="color-saturation-value">1.00</output><input id="color-saturation" type="range" min="0.75" max="1.25" step="0.01" value="1" /></label>
+      </div>
+      <div class="color-preset-save"><input id="color-preset-name" maxlength="60" placeholder="Name this preset" aria-label="New color preset name" /><button id="save-color-preset" type="button" class="secondary-button">Save preset</button></div>
+      <p id="color-editor-status" class="color-status" role="status"></p>
+      <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="color-editor">Close</button><button class="secondary-button" id="apply-color-group" type="button" hidden>Apply to lighting group</button><button class="secondary-button" id="reset-color-settings" type="button">Reset</button><button class="primary-button" id="render-color-preview" type="button">Save recipe &amp; preview</button></div>
+    </dialog>
+    <dialog id="color-image-zoom" class="color-image-zoom"><div class="color-zoom-toolbar"><span id="color-zoom-label">Original and edited · synchronized zoom</span><button id="color-zoom-out" type="button" aria-label="Zoom out">−</button><button id="color-zoom-reset" type="button">100%</button><button id="color-zoom-in" type="button" aria-label="Zoom in">＋</button><button id="color-zoom-close" type="button" aria-label="Close">×</button></div><div id="color-zoom-stage" class="color-zoom-stage color-zoom-pair"><figure><figcaption>Original</figcaption><div class="color-zoom-image-window"><img id="color-zoom-before" alt="Original photo at synchronized zoom" draggable="false" /></div></figure><figure><figcaption>Edited</figcaption><div class="color-zoom-image-window"><img id="color-zoom-after" alt="Edited photo at synchronized zoom" draggable="false" /></div></figure></div></dialog>
+
+    <dialog id="workflow-batch-dialog" class="desktop-dialog workflow-batch-dialog">
+      <p class="section-kicker">WORKFLOW AUTOMATION</p><h2>Process new photos?</h2>
+      <p id="workflow-batch-copy" class="dialog-copy"></p>
+      <p class="dialog-copy">The folders have settled. The workflow will run on the new or changed photos. Previously processed photos will be preserved.</p>
+      <p id="workflow-batch-error" role="alert"></p>
+      <div class="dialog-actions"><button id="workflow-batch-later" class="secondary-button" type="button">Later</button><button id="workflow-batch-skip" class="secondary-button" type="button">Skip this set</button><button id="workflow-batch-process" class="primary-button" type="button">Process new photos</button></div>
+    </dialog>
+    <dialog id="workflow-library-dialog" class="desktop-dialog workflow-library-dialog">
+      <button class="dialog-close" type="button" data-close-dialog="workflow-library-dialog" aria-label="Close workflows">×</button>
+      <p class="section-kicker">WORKFLOW AUTOMATION</p><h2>Workflows</h2>
+      <div class="workflow-view-toggle" role="group" aria-label="Workflow type"><button type="button" data-workflow-view="project" aria-pressed="true">Project workflows</button><button type="button" data-workflow-view="event" aria-pressed="false">Event workflows</button></div>
+      <p class="dialog-copy">Manage reusable workflows on this computer. Choose one when creating a project.</p>
+      <div id="workflow-library-list" class="workflow-library-list"></div>
+      <div class="dialog-actions"><button class="primary-button" id="workflow-create" type="button">＋ Create workflow</button></div>
+    </dialog>
+    <dialog id="universal-workflows-dialog" class="desktop-dialog workflow-library-dialog">
+      <button class="dialog-close" type="button" id="universal-workflows-close" aria-label="Close workflows">×</button>
+      <p class="section-kicker">WORKFLOW AUTOMATION</p><h2>Workflows</h2>
+      <div class="workflow-view-toggle" role="group" aria-label="Workflow type"><button type="button" data-workflow-view="project" aria-pressed="false">Project workflows</button><button type="button" data-workflow-view="event" aria-pressed="true">Event workflows</button></div>
+      <p class="dialog-copy">Manage event-based workflows for this workspace on this computer.</p>
+      <div id="universal-workflows-list" class="workflow-library-list"></div>
+      <p id="universal-workflows-status" role="status" class="workflow-status"></p>
+ <div class="dialog-actions"><button class="primary-button" id="universal-workflow-create" type="button">＋ Create event workflow</button></div>
+    </dialog>
+    <dialog id="universal-workflow-editor" class="desktop-dialog workflow-dialog">
+      <button class="dialog-close" type="button" id="universal-editor-close" aria-label="Close editor">×</button>
+      <p class="section-kicker">WORKFLOW AUTOMATION</p><h2 id="universal-editor-title">Create event workflow</h2>
+      <div class="workflow-fields"><label>Workflow name<input id="universal-name" maxlength="80" /></label><label>Trigger event<select id="universal-event"></select></label></div>
+      <div id="universal-steps" class="workflow-library-list"></div>
+      <div class="workflow-add-row"><label>Add action<select id="universal-action"></select></label><button id="universal-add-action" class="secondary-button" type="button">＋ Add action</button></div>
+      <p id="universal-editor-status" class="workflow-status" role="status"></p>
+      <div class="dialog-actions"><button id="universal-editor-cancel" class="secondary-button" type="button">Cancel</button><button id="universal-editor-save" class="primary-button" type="button">Save workflow</button></div>
+    </dialog>
+    <dialog id="workflow-dialog" class="desktop-dialog workflow-dialog"><button class="dialog-close" type="button" aria-label="Close workflow editor">×</button><p class="section-kicker">WORKFLOW AUTOMATION</p><h2 id="workflow-editor-title">Edit workflow</h2><p id="workflow-editor-copy" class="dialog-copy">Arrange the steps and review points for this workflow.</p><div id="project-workflow-template-field" class="workflow-fields" hidden><label>Use saved workflow<select id="project-workflow-template"><option value="">Choose a workflow</option></select></label></div><div class="workflow-fields"><label>Workflow name<input id="workflow-name" maxlength="48" value="Project delivery" /></label></div><div id="workflow-steps" class="workflow-steps" aria-label="Workflow steps"></div><div class="workflow-add-row"><label>Add a step<select id="workflow-add-type"><option value="watch">Add watch folder</option><option value="organize">Smart folder organization</option><option value="cull">Cull</option><option value="review">Wait for human review</option><option value="edit">Automatic color</option><option value="delay">Wait for folder stability</option><option value="compress">Compress</option><option value="index">Index</option><option value="upload">Cloud upload</option><option value="custom">Custom step</option></select></label><button class="secondary-button" id="workflow-add-step" type="button">＋ Add step</button></div><p id="workflow-status" class="workflow-status" role="status">Steps run in the order shown. Disabled steps are skipped. Review and custom steps pause until you continue.</p><div class="dialog-actions"><button class="secondary-button" type="button" id="workflow-editor-back">Cancel</button><button class="primary-button" id="workflow-save" type="button">Save workflow</button></div></dialog>
+    <dialog id="project-dialog" class="desktop-dialog"><form id="project-form" method="dialog"><button class="dialog-close" type="button" data-close-dialog="project-dialog">×</button><p class="section-kicker">NEW PROJECT</p><h2>Create a project</h2><label>Project name<input name="name" maxlength="255" required autofocus /></label><label>Description<textarea name="description" maxlength="2000" rows="3"></textarea></label><label>Workflow<select id="project-workflow" name="workflowTemplate"><option value="">None</option></select></label><div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="project-dialog">Cancel</button><button class="primary-button" type="submit">Create project</button></div></form></dialog>
+    <dialog id="album-dialog" class="desktop-dialog"><form id="album-form" method="dialog"><button class="dialog-close" type="button" data-close-dialog="album-dialog">×</button><p class="section-kicker" id="album-dialog-kicker">NEW ALBUM</p><h2 id="album-dialog-title">Create an album</h2><p class="dialog-copy" id="album-dialog-copy"></p><label>Album name<input name="name" maxlength="255" required autofocus /></label><div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="album-dialog">Cancel</button><button class="primary-button" type="submit">Create album</button></div></form></dialog>
+    <dialog id="raw-link-dialog" class="desktop-dialog workflow-library-dialog">
+      <button class="dialog-close" type="button" data-close-dialog="raw-link-dialog" aria-label="Close RAW review">×</button>
+      <p class="section-kicker">ARCHIVE</p><h2>Review unlinked RAWs</h2>
+      <p class="dialog-copy">Choose the matching archived RAW for each unresolved photo. Add its folder to Archive first.</p>
+      <div id="raw-link-list" class="workflow-library-list"></div>
+      <p id="raw-link-status" class="workflow-status" role="status"></p>
+      <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="raw-link-dialog">Done</button></div>
+    </dialog>
+    <dialog id="folder-review-dialog" class="desktop-dialog folder-review-dialog">
+      <form id="folder-review-form" method="dialog">
+        <button class="dialog-close" type="button" data-close-dialog="folder-review-dialog">×</button>
+        <p id="folder-review-kicker" class="section-kicker">FOLDER UNDERSTANDING</p><h2 id="folder-review-title">Review the album layout</h2>
+        <p id="folder-review-summary" class="dialog-copy"></p>
+        <p id="folder-review-help" class="folder-review-help">Storage folders such as DCIM are skipped in album names. Folders named PRIVATE are excluded. Edit any suggestion before importing.</p>
+        <div id="folder-review-groups" class="folder-review-groups"></div>
+        <p id="folder-review-empty" class="quiet-empty" hidden>No supported media was found. The folder can still be watched for future files.</p>
+        <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="folder-review-dialog">Cancel</button><button id="folder-review-submit" class="primary-button" type="submit">Create albums &amp; add folder</button></div>
+      </form>
+    </dialog>
+  </body>
+</html>

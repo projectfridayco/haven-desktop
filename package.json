@@ -1,0 +1,52 @@
+{
+  "name": "redcloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "desktop": "electron .",
+    "desktop:install": "install-electron",
+    "desktop:package": "node desktop/scripts/build-package.cjs",
+    "test:desktop": "node --test desktop/tests/*.test.cjs"
+  },
+  "dependencies": {
+    "@colorhythm/libraw-wasm": "1.1.1",
+    "@huggingface/transformers": "^4.3.2",
+    "@neondatabase/serverless": "^1.2.0",
+    "@prisma/adapter-neon": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "b2": "^0.1.11",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.9",
+    "exiftool-vendored": "39.6.0",
+    "next": "16.5.2",
+    "next-auth": "^5.0.0-beta.32",
+    "onnxruntime-node": "1.30.0",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "electron": "^44.0.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.2",
+    "prisma": "^7.10.1",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  },
+  "main": "desktop/main.cjs"
+}
