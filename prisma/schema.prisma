@@ -1,0 +1,727 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum ProjectStatus {
+  ACTIVE
+  PROCESSING
+  ARCHIVED
+}
+
+enum MediaType {
+  PHOTO
+  VIDEO
+}
+
+enum FileRole {
+  ORIGINAL
+  COMPRESSED
+  PREVIEW
+  THUMBNAIL
+  PROXY
+}
+
+enum StorageProvider {
+  BACKBLAZE_B2
+}
+
+enum MediaItemStatus {
+  PENDING
+  UPLOADING
+  AVAILABLE
+  FAILED
+  DELETED
+}
+
+enum UploadSource {
+  DESKTOP
+  WEB
+}
+
+enum UploadSessionStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  PARTIALLY_COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ProcessingJobType {
+  METADATA_EXTRACTION
+  COMPRESSION
+  THUMBNAIL_GENERATION
+  PREVIEW_GENERATION
+  AI_CULLING
+  FACE_DETECTION
+  FACE_GROUPING
+  SEMANTIC_INDEXING
+  VIDEO_ANALYSIS
+  VIDEO_PROXY_GENERATION
+}
+
+enum ExecutionLocation {
+  LOCAL
+  CLOUD
+}
+
+enum ProcessingJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+  SKIPPED
+}
+
+enum DesktopDeviceStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum DesktopPairingStatus {
+  PENDING
+  APPROVED
+  EXPIRED
+}
+
+enum StorageDriveKind {
+  INTERNAL
+  REMOVABLE
+  OTHER
+}
+
+enum StorageDriveState {
+  AVAILABLE
+  OFFLINE
+  CONFLICT
+}
+
+enum DriveMountState {
+  MOUNTED
+  UNMOUNTED
+  CONFLICT
+}
+
+enum WatchFolderDirection {
+  INPUT
+  OUTPUT
+  BIDIRECTIONAL
+}
+
+model User {
+  id              String            @id @default(uuid()) @db.Uuid
+  email           String            @unique @db.VarChar(255)
+  passwordHash    String?           @map("password_hash") @db.VarChar(255)
+  fullName        String?           @map("full_name") @db.VarChar(255)
+  avatarUrl       String?           @map("avatar_url")
+  emailVerifiedAt DateTime?         @map("email_verified_at") @db.Timestamptz(6)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  ownedWorkspace  Workspace?        @relation("WorkspaceOwner")
+  memberships     WorkspaceMember[]
+  uploadSessions  UploadSession[]
+  mediaLikes      MediaLike[]
+  registeredDevices DesktopDevice[]
+  enrolledDrives  StorageDrive[]
+  approvedPairingChallenges DesktopPairingChallenge[] @relation("PairingApprover")
+  decidedOriginalRequests ClientOriginalRequest[] @relation("OriginalRequestDecider")
+
+  @@map("users")
+}
+
+model MembershipPlan {
+  id                String      @id @default(uuid()) @db.Uuid
+  code              String      @unique @db.VarChar(50)
+  name              String      @db.VarChar(100)
+  storageLimitBytes BigInt      @map("storage_limit_bytes")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workspaces        Workspace[]
+
+  @@map("membership_plans")
+}
+
+model Workspace {
+  id             String            @id @default(uuid()) @db.Uuid
+  name           String            @db.VarChar(255)
+  slug           String            @unique @db.VarChar(255)
+  ownerId        String            @unique @map("owner_id") @db.Uuid
+  planId         String            @map("plan_id") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  owner          User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  plan           MembershipPlan    @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  members        WorkspaceMember[]
+  projects       Project[]
+  uploadSessions UploadSession[]
+  desktopDevices DesktopDevice[]
+  storageDrives  StorageDrive[]
+  driveMounts    DriveMount[]
+  watchFolders   WatchFolder[]
+  desktopPairingChallenges DesktopPairingChallenge[]
+
+  @@map("workspaces")
+  sharedDriveFolders SharedDriveFolder[]
+}
+
+model ArchiveDriveCursor {
+  driveId String @id @map("drive_id") @db.Uuid
+  revision BigInt @default(0)
+  drive StorageDrive @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  @@map("archive_drive_cursors")
+}
+
+model ArchiveEntry {
+  driveId String @map("drive_id") @db.Uuid
+  pathKey String @map("path_key") @db.VarChar(64)
+  revision BigInt
+  payload Json @db.JsonB
+  drive StorageDrive @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  @@id([driveId, pathKey])
+  @@map("archive_entries")
+}
+
+model ArchiveChange {
+  driveId String @map("drive_id") @db.Uuid
+  revision BigInt
+  pathKey String @map("path_key") @db.VarChar(64)
+  payload Json @db.JsonB
+  drive StorageDrive @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  @@id([driveId, revision])
+  @@map("archive_changes")
+}
+
+model WorkspaceMember {
+  id          String        @id @default(uuid()) @db.Uuid
+  workspaceId String        @map("workspace_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  role        WorkspaceRole
+  joinedAt    DateTime      @default(now()) @map("joined_at") @db.Timestamptz(6)
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+model Project {
+  id                 String                      @id @default(uuid()) @db.Uuid
+  workspaceId        String                      @map("workspace_id") @db.Uuid
+  name               String                      @db.VarChar(255)
+  clientName         String?                     @map("client_name") @db.VarChar(255)
+  eventDate          DateTime?                   @map("event_date") @db.Date
+  venue              String?                     @db.VarChar(500)
+  description        String?
+  slug               String                      @db.VarChar(255)
+  compressionEnabled Boolean                     @default(true) @map("compression_enabled")
+  clientLikeLimit    Int?                         @map("client_like_limit")
+  originalDeliveryPolicy String                    @default("STUDIO_CHOICE") @map("original_delivery_policy") @db.VarChar(32)
+  deletionStatus     String                      @default("ACTIVE") @map("deletion_status") @db.VarChar(20)
+  status             ProjectStatus               @default(ACTIVE)
+  createdAt          DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workspace          Workspace                   @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  mediaFiles         MediaFile[]
+  uploadSessions     UploadSession[]
+  processingJobs     ProcessingJob[]
+  albums             Album[]
+  shares             ProjectShare[]
+  originalRequests   ClientOriginalRequest[]
+  confirmedSelections ClientSelection[]
+  searchProgress     ProjectSearchIndexProgress?
+  watchFolders       WatchFolder[]
+  faceEmbeddingIndexes MediaFaceEmbeddingIndex[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, eventDate])
+  @@map("projects")
+  sharedDriveFolders SharedDriveFolder[]
+}
+
+model DesktopDevice {
+  id                  String               @id @default(uuid()) @db.Uuid
+  workspaceId         String               @map("workspace_id") @db.Uuid
+  registeredByUserId  String               @map("registered_by_user_id") @db.Uuid
+  name                String               @db.VarChar(120)
+  platform            String               @db.VarChar(40)
+  agentVersion        String?              @map("agent_version") @db.VarChar(40)
+  credentialHash      String               @unique @map("credential_hash") @db.VarChar(64)
+  status              DesktopDeviceStatus  @default(ACTIVE)
+  lastHeartbeatAt     DateTime?            @map("last_heartbeat_at") @db.Timestamptz(6)
+  revokedAt           DateTime?            @map("revoked_at") @db.Timestamptz(6)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workspace           Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  registeredBy        User                 @relation(fields: [registeredByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  mounts              DriveMount[]
+  watchFolders        WatchFolder[]
+  pairingChallenges   DesktopPairingChallenge[]
+
+  @@index([workspaceId, status])
+  @@index([lastHeartbeatAt])
+  @@map("desktop_devices")
+}
+
+model StorageDrive {
+  id                  String             @id @default(uuid()) @db.Uuid
+  workspaceId         String             @map("workspace_id") @db.Uuid
+  enrolledByUserId    String             @map("enrolled_by_user_id") @db.Uuid
+  displayName         String             @map("display_name") @db.VarChar(120)
+  identityMarkerId    String             @map("identity_marker_id") @db.Uuid
+  identityEvidence    Json?              @map("identity_evidence") @db.JsonB
+  kind                StorageDriveKind   @default(OTHER)
+  capacityBytes       BigInt?            @map("capacity_bytes")
+  state               StorageDriveState  @default(OFFLINE)
+  lastSeenAt          DateTime?          @map("last_seen_at") @db.Timestamptz(6)
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workspace           Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  enrolledBy          User               @relation(fields: [enrolledByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  mounts              DriveMount[]
+  watchFolders        WatchFolder[]
+
+  @@unique([workspaceId, identityMarkerId])
+  @@index([workspaceId, state])
+  @@map("storage_drives")
+  sharedDriveFolders SharedDriveFolder[]
+  archiveCursor ArchiveDriveCursor?
+  archiveEntries ArchiveEntry[]
+  archiveChanges ArchiveChange[]
+  archiveFolders ArchiveFolder[]
+}
+
+model ArchiveFolder {
+  driveId String @map("drive_id") @db.Uuid
+  pathKey String @map("path_key") @db.VarChar(64)
+  relativePath String @map("relative_path")
+  drive StorageDrive @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  @@id([driveId, pathKey])
+  @@map("archive_folders")
+}
+
+model DriveMount {
+  id                String          @id @default(uuid()) @db.Uuid
+  workspaceId       String          @map("workspace_id") @db.Uuid
+  driveId           String          @map("drive_id") @db.Uuid
+  deviceId          String          @map("device_id") @db.Uuid
+  mountReference    String          @map("mount_reference") @db.VarChar(255)
+  state             DriveMountState @default(MOUNTED)
+  observedAt        DateTime        @default(now()) @map("observed_at") @db.Timestamptz(6)
+  leaseExpiresAt    DateTime        @map("lease_expires_at") @db.Timestamptz(6)
+  unmountedAt       DateTime?       @map("unmounted_at") @db.Timestamptz(6)
+  workspace         Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  drive             StorageDrive    @relation(fields: [driveId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  device            DesktopDevice   @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([workspaceId, driveId, state])
+  @@index([deviceId, leaseExpiresAt])
+  @@map("drive_mounts")
+}
+
+model WatchFolder {
+  id                String                @id @default(uuid()) @db.Uuid
+  workspaceId       String                @map("workspace_id") @db.Uuid
+  projectId         String                @map("project_id") @db.Uuid
+  deviceId          String                @map("device_id") @db.Uuid
+  driveId           String?               @map("drive_id") @db.Uuid
+  localFolderKey    String?               @map("local_folder_key") @db.Uuid
+  albumId           String?               @map("album_id") @db.Uuid
+  relativePath      String                @map("relative_path") @db.VarChar(1000)
+  direction         WatchFolderDirection  @default(INPUT)
+  policy            String                @default("index_only") @db.VarChar(40)
+  enabled           Boolean               @default(true)
+  configRevision    Int                   @default(1) @map("config_revision")
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workspace         Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  project           Project               @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  device            DesktopDevice         @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  drive             StorageDrive?         @relation(fields: [driveId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  album             Album?                @relation(fields: [albumId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([deviceId, driveId, relativePath, projectId])
+  @@unique([deviceId, localFolderKey, projectId], map: "watch_folders_device_local_key_project_key")
+  @@index([workspaceId, projectId, enabled])
+  @@map("watch_folders")
+}
+
+model DesktopPairingChallenge {
+  id              String               @id @db.Uuid
+  workspaceId     String?              @map("workspace_id") @db.Uuid
+  deviceId        String?              @unique @map("device_id") @db.Uuid
+  approvedByUserId String?             @map("approved_by_user_id") @db.Uuid
+  verifierHash    String               @map("verifier_hash") @db.VarChar(64)
+  credentialHash  String?              @map("credential_hash") @db.VarChar(64)
+  deviceName      String               @map("device_name") @db.VarChar(120)
+  platform        String               @db.VarChar(40)
+  status          DesktopPairingStatus @default(PENDING)
+  expiresAt       DateTime             @map("expires_at") @db.Timestamptz(6)
+  approvedAt      DateTime?            @map("approved_at") @db.Timestamptz(6)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  workspace       Workspace?           @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  device          DesktopDevice?       @relation(fields: [deviceId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  approvedBy      User?                @relation("PairingApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([status, expiresAt])
+  @@map("desktop_pairing_challenges")
+}
+
+model MediaFile {
+  id               String                @id @default(uuid()) @db.Uuid
+  projectId        String                @map("project_id") @db.Uuid
+  albumId          String?               @map("album_id") @db.Uuid
+  mediaType        MediaType             @map("media_type")
+  originalFilename String                @map("original_filename") @db.VarChar(500)
+  fileExtension    String?               @map("file_extension") @db.VarChar(20)
+  mimeType         String?               @map("mime_type") @db.VarChar(100)
+  fileSizeBytes    BigInt?               @map("file_size_bytes")
+  width            Int?
+  height           Int?
+  durationSeconds  Float?                @map("duration_seconds") @db.DoublePrecision
+  capturedAt       DateTime?             @map("captured_at") @db.Timestamptz(6)
+  cameraMake       String?               @map("camera_make") @db.VarChar(255)
+  cameraModel      String?               @map("camera_model") @db.VarChar(255)
+  lensModel        String?               @map("lens_model") @db.VarChar(255)
+  iso              Int?
+  aperture         String?               @db.VarChar(50)
+  shutterSpeed     String?               @map("shutter_speed") @db.VarChar(50)
+  latitude         Float?                @db.DoublePrecision
+  longitude        Float?                @db.DoublePrecision
+  checksum         String?               @db.VarChar(128)
+  metadata         Json?                 @db.JsonB
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project          Project               @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  album            Album?                @relation(fields: [albumId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  albumCoverFor    Album[]               @relation("AlbumCoverMedia")
+  items            MediaItem[]
+  likes            MediaLike[]
+  clientLikes      ClientMediaLike[]
+  processingJobs   ProcessingJob[]
+  faceEmbeddings   MediaFaceEmbedding[]
+  faceEmbeddingIndex MediaFaceEmbeddingIndex?
+  revisions        MediaRevision[]
+  originalRequestItems ClientOriginalRequestItem[]
+  searchEmbedding  MediaSearchEmbedding?
+
+  @@index([projectId, originalFilename])
+  @@index([projectId, capturedAt])
+  @@index([albumId])
+  @@index([checksum])
+  @@map("media_files")
+}
+
+model MediaItem {
+  id              String          @id @default(uuid()) @db.Uuid
+  mediaFileId     String          @map("media_file_id") @db.Uuid
+  fileRole        FileRole        @map("file_role")
+  storageProvider StorageProvider @default(BACKBLAZE_B2) @map("storage_provider")
+  storageBucket   String          @map("storage_bucket") @db.VarChar(255)
+  storageKey      String          @unique @map("storage_key")
+  fileSizeBytes   BigInt?         @map("file_size_bytes")
+  mimeType        String?         @map("mime_type") @db.VarChar(100)
+  width           Int?
+  height          Int?
+  checksum        String?         @db.VarChar(128)
+  deliveryKind    String          @default("PUBLISHED_MASTER") @map("delivery_kind") @db.VarChar(32)
+  renderSnapshot  Json?           @map("render_snapshot") @db.JsonB
+  status          MediaItemStatus @default(PENDING)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  mediaFile       MediaFile       @relation(fields: [mediaFileId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([mediaFileId, fileRole])
+  @@index([mediaFileId])
+  @@map("media_items")
+}
+
+model MediaLike {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  mediaFileId String    @map("media_file_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaFile   MediaFile @relation(fields: [mediaFileId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, mediaFileId])
+  @@index([mediaFileId])
+  @@map("media_likes")
+}
+
+model ClientMediaLike {
+  id          String       @id @default(uuid()) @db.Uuid
+  shareId     String       @map("share_id") @db.Uuid
+  mediaFileId String       @map("media_file_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  share       ProjectShare @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  mediaFile   MediaFile    @relation(fields: [mediaFileId], references: [id], onDelete: Cascade)
+
+  @@unique([shareId, mediaFileId])
+  @@index([mediaFileId])
+  @@map("client_media_likes")
+}
+
+model UploadSession {
+  id                String              @id @default(uuid()) @db.Uuid
+  projectId         String              @map("project_id") @db.Uuid
+  workspaceId       String              @map("workspace_id") @db.Uuid
+  initiatedByUserId String              @map("initiated_by_user_id") @db.Uuid
+  source            UploadSource
+  status            UploadSessionStatus @default(PENDING)
+  totalFiles        Int                 @map("total_files")
+  completedFiles    Int                 @default(0) @map("completed_files")
+  failedFiles       Int                 @default(0) @map("failed_files")
+  totalBytes        BigInt?             @map("total_bytes")
+  uploadedBytes     BigInt              @default(0) @map("uploaded_bytes")
+  idempotencyKey    String              @unique @map("idempotency_key") @db.VarChar(255)
+  startedAt         DateTime?           @map("started_at") @db.Timestamptz(6)
+  completedAt       DateTime?           @map("completed_at") @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project           Project             @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  workspace         Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  initiatedBy       User                @relation(fields: [initiatedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([projectId])
+  @@index([status])
+  @@map("upload_sessions")
+}
+
+model ProcessingJob {
+  id                String              @id @default(uuid()) @db.Uuid
+  projectId         String              @map("project_id") @db.Uuid
+  mediaFileId       String?             @map("media_file_id") @db.Uuid
+  jobType           ProcessingJobType   @map("job_type")
+  executionLocation ExecutionLocation   @map("execution_location")
+  status            ProcessingJobStatus @default(QUEUED)
+  progress          Int                 @default(0)
+  processorVersion  String?             @map("processor_version") @db.VarChar(100)
+  resultVersion     Int                 @default(1) @map("result_version")
+  attempts          Int                 @default(0)
+  idempotencyKey    String              @unique @map("idempotency_key") @db.VarChar(255)
+  errorMessage      String?             @map("error_message")
+  inputManifest     Json?               @map("input_manifest") @db.JsonB
+  resultManifest    Json?               @map("result_manifest") @db.JsonB
+  startedAt         DateTime?           @map("started_at") @db.Timestamptz(6)
+  completedAt       DateTime?           @map("completed_at") @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project           Project             @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  mediaFile         MediaFile?          @relation(fields: [mediaFileId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([projectId])
+  @@index([mediaFileId])
+  @@index([status, executionLocation])
+  @@map("processing_jobs")
+}
+
+model Album {
+  id            String         @id @default(uuid()) @db.Uuid
+  projectId     String         @map("project_id") @db.Uuid
+  parentAlbumId String?        @map("parent_album_id") @db.Uuid
+  name          String         @db.VarChar(255)
+  description   String?
+  coverMediaFileId String?     @map("cover_media_file_id") @db.Uuid
+  isPublished   Boolean        @default(false) @map("is_published")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  parent        Album?         @relation("AlbumTree", fields: [parentAlbumId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  children      Album[]        @relation("AlbumTree")
+  mediaFiles    MediaFile[]
+  coverMedia    MediaFile?     @relation("AlbumCoverMedia", fields: [coverMediaFileId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  shares        ProjectShare[]
+  desktopWatchFolders WatchFolder[]
+
+  @@index([projectId])
+  @@index([parentAlbumId])
+  @@map("albums")
+  sharedDriveFolders SharedDriveFolder[]
+}
+
+model ProjectShare {
+  id             String            @id @default(uuid()) @db.Uuid
+  projectId      String            @map("project_id") @db.Uuid
+  albumId        String?           @map("album_id") @db.Uuid
+  token          String            @unique @db.VarChar(80)
+  recipientEmail String?           @map("recipient_email") @db.VarChar(255)
+  pinHash        String?           @map("pin_hash") @db.VarChar(255)
+  guestPinHash   String?           @map("guest_pin_hash") @db.VarChar(255)
+  enabled        Boolean           @default(true)
+  expiresAt      DateTime?         @map("expires_at") @db.Timestamptz(6)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project        Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  album          Album?            @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  clientLikes    ClientMediaLike[]
+  originalRequests ClientOriginalRequest[]
+  originalRequestItems ClientOriginalRequestItem[]
+  confirmedSelections ClientSelection[]
+
+  @@index([projectId])
+  @@index([albumId])
+  @@index([recipientEmail])
+  @@map("project_shares")
+}
+
+model ClientSelection {
+  id              String       @id @default(uuid()) @db.Uuid
+  projectId       String       @map("project_id") @db.Uuid
+  shareId         String       @map("share_id") @db.Uuid
+  selectionHash   String       @map("selection_hash") @db.VarChar(64)
+  mediaSnapshot   Json         @map("media_snapshot")
+  status          String       @default("QUEUED") @db.VarChar(24)
+  claimedDeviceId String?      @map("claimed_device_id") @db.Uuid
+  leaseUntil      DateTime?    @map("lease_until") @db.Timestamptz(6)
+  errorMessage    String?      @map("error_message")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  share           ProjectShare @relation(fields: [shareId], references: [id], onDelete: Cascade)
+
+  @@unique([shareId, selectionHash])
+  @@index([projectId, status, createdAt])
+  @@map("client_selections")
+}
+
+model ClientOriginalRequest {
+  id                String                      @id @default(uuid()) @db.Uuid
+  projectId         String                      @map("project_id") @db.Uuid
+  shareId           String?                     @map("share_id") @db.Uuid
+  requestedByUserId String?                     @map("requested_by_user_id") @db.Uuid
+  requestedByEmail  String?                     @map("requested_by_email") @db.VarChar(255)
+  policyAtRequest   String                      @map("policy_at_request") @db.VarChar(32)
+  status            String                      @default("PENDING") @db.VarChar(24)
+  decidedByUserId   String?                     @map("decided_by_user_id") @db.Uuid
+  decidedAt         DateTime?                   @map("decided_at") @db.Timestamptz(6)
+  createdAt         DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project           Project                     @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  share             ProjectShare?               @relation(fields: [shareId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  decidedBy         User?                       @relation("OriginalRequestDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  items             ClientOriginalRequestItem[]
+
+  @@index([projectId, status, createdAt])
+  @@index([shareId, createdAt])
+  @@map("client_original_requests")
+}
+
+model ClientOriginalRequestItem {
+  id                String                @id @default(uuid()) @db.Uuid
+  requestId         String                @map("request_id") @db.Uuid
+  shareId           String?               @map("share_id") @db.Uuid
+  mediaFileId       String                @map("media_file_id") @db.Uuid
+  sourceChecksum    String?               @map("source_checksum") @db.VarChar(128)
+  publishedChecksum String?               @map("published_checksum") @db.VarChar(128)
+  renderSnapshot    Json?                 @map("render_snapshot") @db.JsonB
+  fulfillmentStage  String?               @map("fulfillment_stage") @db.VarChar(24)
+  originalSizeBytes BigInt?               @map("original_size_bytes")
+  uploadDeviceId    String?               @map("upload_device_id") @db.Uuid
+  uploadLeaseUntil  DateTime?             @map("upload_lease_until") @db.Timestamptz(6)
+  status            String                @default("PENDING") @db.VarChar(24)
+  errorMessage      String?               @map("error_message")
+  completedAt       DateTime?             @map("completed_at") @db.Timestamptz(6)
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  request           ClientOriginalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  share             ProjectShare?         @relation(fields: [shareId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  mediaFile         MediaFile             @relation(fields: [mediaFileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([requestId, mediaFileId])
+  @@unique([shareId, mediaFileId])
+  @@index([status, createdAt])
+  @@map("client_original_request_items")
+}
+
+model ProjectSearchIndexProgress {
+  projectId     String   @id @map("project_id") @db.Uuid
+  totalImages   Int      @default(0) @map("total_images")
+  indexedImages Int      @default(0) @map("indexed_images")
+  failedImages  Int      @default(0) @map("failed_images")
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_search_index_progress")
+}
+
+model MediaSearchEmbedding {
+  mediaFileId String                     @id @map("media_file_id") @db.Uuid
+  projectId   String                     @map("project_id") @db.Uuid
+  embedding   Unsupported("vector(512)") @map("image_embedding")
+  indexedAt   DateTime                   @default(now()) @map("indexed_at") @db.Timestamptz(6)
+  mediaFile   MediaFile                  @relation(fields: [mediaFileId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("media_search_embeddings")
+}
+
+model MediaFaceEmbedding {
+  id          String                     @id @default(uuid()) @db.Uuid
+  mediaFileId String                     @map("media_file_id") @db.Uuid
+  projectId   String                     @map("project_id") @db.Uuid
+  faceNumber  Int                        @map("face_number")
+  embedding   Unsupported("vector(128)")
+  personName  String?                    @map("person_name") @db.VarChar(120)
+  createdAt   DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  mediaFile   MediaFile                  @relation(fields: [mediaFileId], references: [id], onDelete: Cascade)
+
+  @@unique([mediaFileId, faceNumber])
+  @@index([projectId])
+  @@map("media_face_embeddings")
+}
+
+model MediaFaceEmbeddingIndex {
+  mediaFileId String    @id @map("media_file_id") @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  modelVersion String   @map("model_version") @db.VarChar(80)
+  facesFound  Int       @map("faces_found")
+  indexedAt   DateTime  @default(now()) @map("indexed_at") @db.Timestamptz(6)
+  mediaFile   MediaFile @relation(fields: [mediaFileId], references: [id], onDelete: Cascade)
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("media_face_embedding_indexes")
+}
+
+model SharedDriveFolder {
+  workspaceId String @map("workspace_id") @db.Uuid
+  driveId String @map("drive_id") @db.Uuid
+  projectId String @map("project_id") @db.Uuid
+  relativePath String @map("relative_path") @db.VarChar(1000)
+  albumId String? @map("album_id") @db.Uuid
+  policy String @db.VarChar(40)
+  direction WatchFolderDirection
+  enabled Boolean @default(true)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  drive StorageDrive @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  album Album? @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  @@id([workspaceId, driveId, projectId, relativePath])
+  @@map("shared_drive_folders")
+}
+
+model MediaRevision {
+  id String @id @default(uuid()) @db.Uuid
+  mediaFileId String @map("media_file_id") @db.Uuid
+  retainedBytes BigInt @default(0) @map("retained_bytes")
+  sourceChecksum String? @map("source_checksum") @db.VarChar(128)
+  previousState Json @map("previous_state") @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  mediaFile MediaFile @relation(fields: [mediaFileId], references: [id], onDelete: Cascade)
+  @@index([mediaFileId, createdAt])
+  @@index([sourceChecksum])
+  @@map("media_revisions")
+}
